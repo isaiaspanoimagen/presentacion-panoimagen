@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#04070e">
+<title>Cámara para la presentación</title>
+<style>
+  :root { color-scheme: dark; --blue: #0796fe; --ink: #eaf3ff; --muted: #8aa0bd; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #04070e; color: var(--ink); font: 400 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 18px 28px; }
+  h1 { margin: 4px 0 14px; font-size: 22px; }
+  .view { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #0a1322; box-shadow: inset 0 0 0 1px rgba(7, 150, 254, 0.35); }
+  video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  video.mirror { transform: scaleX(-1); }
+  .live { position: absolute; top: 10px; left: 10px; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 700; background: #e5484d; color: #fff; display: none; }
+  .live.on { display: block; }
+  .row { display: flex; gap: 10px; margin-top: 14px; }
+  button { flex: 1; padding: 14px 12px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; color: #fff; background: var(--blue); }
+  button.secondary { background: #14233a; color: var(--ink); }
+  button[hidden] { display: none; }
+  #status { margin: 16px 0 0; font-weight: 700; }
+  #status.ok { color: #a5e075; }
+  #status.warn { color: #ffb86b; }
+  #detail { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+  .tip { margin: 18px 0 0; color: var(--muted); font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cámara para la presentación</h1>
+  <div class="view">
+    <video playsinline muted autoplay></video>
+    <span class="live">EN DIRECTO</span>
+  </div>
+  <div class="row">
+    <button id="start">Activar cámara</button>
+    <button id="flip" class="secondary" hidden>Usar cámara frontal</button>
+  </div>
+  <p id="status">Pulsa «Activar cámara».</p>
+  <p id="detail"></p>
+  <p class="tip">Deja esta página abierta y en primer plano mientras dure la charla. Con el móvil en un trípode apuntando a quien presenta, el robot de la diapositiva 7 le seguirá.</p>
+</main>
+<script>
+(() => {
+  const KEY = new URLSearchParams(location.search).get("k");
+  const WIDTH = 640; // ancho de las imágenes enviadas
+  const FPS = 12;
+  const QUALITY = 0.65;
+
+  const video = document.querySelector("video");
+  const live = document.querySelector(".live");
+  const startBtn = document.getElementById("start");
+  const flipBtn = document.getElementById("flip");
+  const statusEl = document.getElementById("status");
+  const detailEl = document.getElementById("detail");
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+
+  let facing = "environment";
+  let stream = null;
+  let ws = null;
+  let busy = false; // otro móvil ya está conectado
+  let viewers = 0;
+  let sent = [];
+  let wakeLock = null;
+
+  function setStatus(text, cls, detail = "") {
+    statusEl.textContent = text;
+    statusEl.className = cls || "";
+    detailEl.textContent = detail;
+  }
+
+  if (!KEY) {
+    setStatus("Falta el código de acceso en la dirección.", "warn");
+    startBtn.disabled = true;
+    return;
+  }
+
+  async function openCamera() {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
+    video.srcObject = stream;
+    video.classList.toggle("mirror", facing === "user");
+    await video.play().catch(() => {});
+    sendMeta();
+  }
+
+  function sendMeta() {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "meta", mirror: facing === "user" }));
+  }
+
+  function connect() {
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    ws = new WebSocket(`${proto}://${location.host}/presentacion/ws?role=phone&k=${encodeURIComponent(KEY)}`);
+    ws.onopen = () => { busy = false; sendMeta(); refresh(); };
+    ws.onmessage = (e) => {
+      try {
+        const m = JSON.parse(e.data);
+        if (m.type === "status") { viewers = m.viewers || 0; refresh(); }
+      } catch { /* ignorar */ }
+    };
+    ws.onclose = (e) => {
+      ws = null;
+      if (e.code === 4001) busy = true;
+      refresh();
+      setTimeout(connect, busy ? 5000 : 2000);
+    };
+  }
+
+  function refresh() {
+    const now = performance.now();
+    sent = sent.filter((t) => now - t < 1000);
+    live.classList.toggle("on", !!(ws && ws.readyState === WebSocket.OPEN && viewers > 0 && sent.length));
+    if (busy) return setStatus("Ya hay otro móvil enviando imagen.", "warn", "Se reintentará solo cuando quede libre.");
+    if (!ws || ws.readyState !== WebSocket.OPEN) return setStatus("Conectando con el servidor…", "warn");
+    if (!viewers) return setStatus("Conectado. Esperando a que se abra la presentación…", "warn");
+    setStatus("Enviando imagen a la presentación", "ok", `${sent.length} imágenes/s`);
+  }
+
+  function sendFrame() {
+    if (!ws || ws.readyState !== WebSocket.OPEN || !viewers) return;
+    if (ws.bufferedAmount > 200000 || video.readyState < 2 || !video.videoWidth) return; // red lenta: se salta la imagen
+    const h = Math.round((WIDTH * video.videoHeight) / video.videoWidth);
+    if (canvas.width !== WIDTH || canvas.height !== h) {
+      canvas.width = WIDTH;
+      canvas.height = h;
+    }
+    ctx.drawImage(video, 0, 0, WIDTH, h);
+    canvas.toBlob((b) => {
+      if (b && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(b);
+        sent.push(performance.now());
+      }
+    }, "image/jpeg", QUALITY);
+  }
+
+  async function keepAwake() {
+    try {
+      if ("wakeLock" in navigator && document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen");
+    } catch { /* sin bloqueo de pantalla: no pasa nada */ }
+  }
+  document.addEventListener("visibilitychange", keepAwake);
+
+  startBtn.onclick = async () => {
+    startBtn.disabled = true;
+    try {
+      await openCamera();
+    } catch {
+      startBtn.disabled = false;
+      return setStatus("No se ha podido abrir la cámara.", "warn", "Revisa el permiso de cámara del navegador.");
+    }
+    startBtn.hidden = true;
+    flipBtn.hidden = false;
+    keepAwake();
+    connect();
+    setInterval(sendFrame, 1000 / FPS);
+    setInterval(refresh, 1000);
+  };
+
+  flipBtn.onclick = async () => {
+    facing = facing === "environment" ? "user" : "environment";
+    flipBtn.textContent = facing === "environment" ? "Usar cámara frontal" : "Usar cámara trasera";
+    try { await openCamera(); } catch { setStatus("No se ha podido cambiar de cámara.", "warn"); }
+  };
+})();
+</script>
+</body>
+</html>

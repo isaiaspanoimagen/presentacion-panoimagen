@@ -1,0 +1,19 @@
+{
+  "name": "presentacion-panoimagen",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/chakra-petch": "^5.3.1",
+    "@tensorflow-models/coco-ssd": "^2.2.3",
+    "@tensorflow/tfjs-backend-webgl": "^4.22.0",
+    "@tensorflow/tfjs-converter": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
+    "esbuild": "0.25.12",
+    "qrcode": "^1.5.4",
+    "three": "0.187.0",
+    "ws": "^8.23.2"
+  }
+}
