@@ -2,6 +2,7 @@
 // imágenes incrustados) para abrirlo con doble clic y sin depender de internet.
 import { build } from "esbuild";
 import { readFile, writeFile, mkdir, copyFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 
 const root = new URL(".", import.meta.url).pathname;
 
@@ -98,6 +99,23 @@ console.log(`OK → ${out} (${(html.length / 1024 / 1024).toFixed(2)} MB)`);
 await mkdir(root + "dist/www/movil", { recursive: true });
 await copyFile(out, root + "dist/www/index.html");
 await copyFile(root + "src/movil.html", root + "dist/www/movil/index.html");
+
+// Modelo YOLO (601 clases, ?yolo en la dirección) y motor ONNX Runtime Web:
+// archivos aparte, que el navegador descarga solo si se pide YOLO.
+const yoloDir = root + "assets/models/yolov8x-oiv7/";
+const yoloFiles = ["yolov8x-oiv7-f16.onnx", "yolov8x-oiv7-f32.onnx"];
+if (yoloFiles.every((f) => existsSync(yoloDir + f))) {
+  const ort = root + "node_modules/onnxruntime-web/dist/";
+  await mkdir(root + "dist/www/modelos/ort", { recursive: true });
+  for (const f of yoloFiles) await copyFile(yoloDir + f, root + "dist/www/modelos/" + f);
+  await copyFile(ort + "ort.webgpu.min.js", root + "dist/www/modelos/ort/ort.webgpu.min.js");
+  // .js en vez de .mjs: el nginx del servidor no conoce la extensión .mjs.
+  await copyFile(ort + "ort-wasm-simd-threaded.asyncify.mjs", root + "dist/www/modelos/ort/ort-wasm-simd-threaded.asyncify.js");
+  await copyFile(ort + "ort-wasm-simd-threaded.asyncify.wasm", root + "dist/www/modelos/ort/ort-wasm-simd-threaded.asyncify.wasm");
+  console.log("OK → dist/www/modelos (YOLOv8x-oiv7 + ONNX Runtime Web)");
+} else {
+  console.warn("Aviso: falta el modelo YOLO en " + yoloDir + " (scripts/export-yolo.sh); ?yolo usará COCO-SSD");
+}
 await build({
   entryPoints: [root + "server/relay.mjs"],
   bundle: true,

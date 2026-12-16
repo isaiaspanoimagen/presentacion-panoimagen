@@ -18,6 +18,20 @@ Presentación web autocontenida. Las diapositivas 3 y 7 pueden usar la cámara d
 
 Si el móvil deja de enviar imagen, la presentación vuelve sola a la webcam del portátil.
 
+## Modelo YOLO de 601 objetos (`?yolo`)
+
+Añadiendo `yolo` a la dirección, la diapositiva 3 usa **YOLOv8x entrenado con Open Images V7** (601 tipos de objetos, etiquetas en español) en lugar de COCO-SSD (80):
+
+```
+https://conectaau.es/presentacion/?k=CÓDIGO&yolo
+```
+
+- Solo desde el servidor: el modelo se descarga de `/presentacion/modelos/` al abrir la presentación (138 MB, o 262 MB si la gráfica no admite float16) y luego queda en la caché del navegador.
+- Necesita **WebGPU** (Chrome o Edge recientes con gráfica real) para ir con fluidez. Sin WebGPU se ejecuta en la CPU, tarda varios segundos por fotograma, y la presentación no se congela. Si no carga, vuelve sola a COCO-SSD.
+- `&cpu` fuerza la CPU. El pie de la cámara indica el modelo, el tiempo por detección y si va por WebGPU o CPU.
+- La diapositiva 7 (seguimiento de personas) sigue con COCO-SSD, que es más rápido.
+- El modelo no está en git (supera el límite de GitHub): se genera con `scripts/export-yolo.sh` antes de `npm run build`.
+
 ## Teclas
 
 | Tecla | Acción |

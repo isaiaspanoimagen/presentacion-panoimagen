@@ -28,7 +28,7 @@ function keyOk(k) {
 }
 
 // ── Solo pruebas locales: servir los archivos de la web ─────────────────────
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
 async function serveStatic(req, res) {
   const path = new URL(req.url, "http://localhost").pathname;
   if (!path.startsWith("/presentacion/")) return false;

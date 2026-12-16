@@ -3840,7 +3840,7 @@ function keyOk(k) {
   const b = Buffer.from(KEY);
   return a.length === b.length && (0, import_node_crypto.timingSafeEqual)(a, b);
 }
-var TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
+var TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
 async function serveStatic(req, res) {
   const path = new URL(req.url, "http://localhost").pathname;
   if (!path.startsWith("/presentacion/")) return false;

@@ -11,6 +11,7 @@ import { createIonap } from "./slides/ionap.js";
 import { createFrankfurt } from "./slides/frankfurt.js";
 import { createCierre } from "./slides/cierre.js";
 import { loadDetector, warmUpCamera } from "./lib/detector.js";
+import { wantYolo, loadYolo } from "./lib/yolo.js";
 import { startPhone, togglePairing } from "./lib/phone.js";
 
 const slides = [
@@ -148,6 +149,7 @@ async function start() {
   setTimeout(() => {
     warmUpCamera();
     loadDetector().catch(() => {});
+    if (wantYolo()) loadYolo().catch(() => {});
   }, 800);
 }
 

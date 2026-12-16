@@ -12,6 +12,7 @@
     "@tensorflow/tfjs-converter": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
     "esbuild": "0.25.12",
+    "onnxruntime-web": "1.23",
     "qrcode": "^1.5.4",
     "three": "0.187.0",
     "ws": "^8.23.2"

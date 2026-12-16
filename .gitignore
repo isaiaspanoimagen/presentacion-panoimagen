@@ -1,0 +1,6 @@
+# Modelo YOLO (138 MB, supera el límite de GitHub): se genera con scripts/export-yolo.sh
+assets/models/yolov8x-oiv7/
+dist/www/modelos/
+
+# Dependencias: se instalan con npm install
+node_modules/

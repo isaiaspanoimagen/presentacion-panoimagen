@@ -2,6 +2,7 @@
 // Los cuatro servicios de IA a la izquierda; a la derecha, la webcam del
 // portátil con detección de objetos en tiempo real (COCO-SSD en el navegador).
 import { loadDetector, openCamera, labelsES, cameraIsPhone, onCameraChange } from "../lib/detector.js";
+import { wantYolo, loadYolo, onYoloProgress } from "../lib/yolo.js";
 
 const NOTE_LAPTOP = "La IA se ejecuta en este portátil: ninguna imagen sale a internet.";
 const NOTE_PHONE = "La IA se ejecuta en este portátil; la imagen llega desde un móvil a través de nuestro servidor.";
@@ -36,7 +37,7 @@ const html = /* html */ `
       <div class="cam-badge"><i></i>En directo</div>
       <p class="cam-msg">Iniciando cámara…</p>
       <figcaption>
-        <span>Modelo COCO-SSD · reconoce 80 tipos de objetos</span>
+        <span class="cam-model">Modelo COCO-SSD · reconoce 80 tipos de objetos</span>
         <span class="cam-stats"></span>
       </figcaption>
     </figure>
@@ -54,9 +55,10 @@ const iou = (a, b) => {
 };
 
 export function createIA() {
-  let canvas, ctx, msg, stats, note, video;
+  let canvas, ctx, msg, stats, note, video, modelEl;
   let stream = null;
   let model = null;
+  let yolo = false; // ¿el modelo cargado es YOLO (601 clases)?
   let running = false;
   let raf = 0;
   let busy = false;
@@ -88,7 +90,7 @@ export function createIA() {
     busy = true;
     const t = performance.now();
     try {
-      const dets = await model.detect(video, 20, 0.5);
+      const dets = await model.detect(video, 20, yolo ? 0.35 : 0.5);
       const now = performance.now();
       inferTimes.push(now);
       inferTimes = inferTimes.filter((x) => now - x < 1000);
@@ -105,7 +107,7 @@ export function createIA() {
           if (v > bestIou) { best = tr; bestIou = v; }
         }
         if (!best) {
-          best = { cls: d.class, box: box.slice(), target: box, alpha: 0 };
+          best = { cls: d.class, label: d.label || labelsES[d.class] || d.class, box: box.slice(), target: box, alpha: 0 };
           tracks.push(best);
         }
         best.target = box;
@@ -113,7 +115,7 @@ export function createIA() {
         best.matched = true;
         best.seen = now;
       }
-      stats.textContent = `${dets.length} ${dets.length === 1 ? "objeto" : "objetos"} · ${inferTimes.length} detecciones/s · ${Math.round(now - t)} ms`;
+      stats.textContent = `${dets.length} ${dets.length === 1 ? "objeto" : "objetos"} · ${inferTimes.length} detecciones/s · ${Math.round(now - t)} ms${yolo ? " · " + model.backend : ""}`;
     } catch {
       /* un fotograma fallido no detiene la demo */
     }
@@ -137,7 +139,7 @@ export function createIA() {
     ctx.moveTo(x + c, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - c);
     ctx.stroke();
 
-    const text = `${labelsES[tr.cls] || tr.cls}  ${Math.round(tr.score * 100)} %`;
+    const text = `${tr.label}  ${Math.round(tr.score * 100)} %`;
     ctx.font = `700 ${26 * k}px Lato, sans-serif`;
     const tw = ctx.measureText(text).width;
     const ph = 40 * k;
@@ -204,12 +206,29 @@ export function createIA() {
     video.srcObject = stream;
     video.play().catch(() => {});
     setMsg(model ? "" : "Cargando la IA…");
+    if (!model && wantYolo()) {
+      // YOLO (601 clases): se descarga la primera vez; si falla, COCO-SSD.
+      const off = onYoloProgress((p) => {
+        if (my === session && p > 0 && p < 100) setMsg(`Cargando la IA… ${p} %`);
+      });
+      try {
+        model = await loadYolo();
+        yolo = true;
+      } catch {
+        /* sigue con COCO-SSD */
+      }
+      off();
+      if (my !== session) return;
+    }
     try {
-      model = await loadDetector();
+      if (!model) model = await loadDetector();
       if (my === session) setMsg("");
     } catch {
       if (my === session) setMsg("No se ha podido cargar el modelo de IA");
     }
+    modelEl.textContent = yolo
+      ? `Modelo YOLOv8x · ${model.classes} tipos de objetos`
+      : "Modelo COCO-SSD · reconoce 80 tipos de objetos";
   }
 
   function stop() {
@@ -230,6 +249,7 @@ export function createIA() {
       msg = section.querySelector(".cam-msg");
       stats = section.querySelector(".cam-stats");
       note = section.querySelector(".cam-note");
+      modelEl = section.querySelector(".cam-model");
       // Si el móvil se conecta o se desconecta en plena diapositiva, se cambia de cámara.
       onCameraChange(() => {
         if (!running) return;

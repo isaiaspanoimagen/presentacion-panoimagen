@@ -23,7 +23,7 @@ const html = /* html */ `
     <p class="statement reveal" style="--d:.3s">Programación de soluciones tecnológicas potenciadas con IA</p>
     <div class="stats">
       <div class="stat reveal" style="--d:.55s"><b data-from="2000" data-to="2014">2014</b><span>Año de fundación</span></div>
-      <div class="stat reveal" style="--d:.7s"><b data-from="0" data-to="11">11</b><span>Empleados</span></div>
+      <div class="stat reveal" style="--d:.7s"><b data-from="0" data-to="11">11</b><span>Compañeros</span></div>
       <div class="stat reveal" style="--d:.85s"><b data-from="0" data-to="25">25</b><span>Proyectos</span></div>
       <div class="stat reveal" style="--d:1s"><b>Logroño</b><span>Sede</span></div>
     </div>
