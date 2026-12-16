@@ -12,6 +12,18 @@
 <div id="progress" aria-hidden="true"><span></span></div>
 <p id="hint">F · pantalla completa &nbsp;&nbsp; → · avanzar &nbsp;&nbsp; ← · volver</p>
 <script type="text/plain" id="coco-model">/*MODEL*/</script>
+<script>
+// Si se escriben opciones después del # (…#/3&yolo), al avanzar se perderían
+// y no harían efecto: se pasan a la parte de la consulta (…?yolo#/3).
+(() => {
+  const m = location.hash.match(/^#(\/\d+(?:\/\d+)?)?[?&]?([a-z].*)$/i);
+  if (!m) return;
+  const q = new URLSearchParams(location.search);
+  for (const [k, v] of new URLSearchParams(m[2])) q.set(k, v);
+  const s = q.toString().replace(/=(?=&|$)/g, "");
+  history.replaceState(null, "", "?" + s + "#" + (m[1] || "/1"));
+})();
+</script>
 <script>/*JS*/</script>
 </body>
 </html>
